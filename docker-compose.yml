@@ -1,0 +1,103 @@
+services:
+  catalogue:
+    build:
+      context: ./backend
+    command: uvicorn services.catalogue.main:app --host 0.0.0.0 --port 8001
+    environment:
+      DATABASE_PATH: /data/catalogue.db
+    volumes:
+      - catalogue_data:/data
+    expose:
+      - "8001"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  orders:
+    build:
+      context: ./backend
+    command: uvicorn services.orders.main:app --host 0.0.0.0 --port 8002
+    environment:
+      DATABASE_PATH: /data/orders.db
+    volumes:
+      - orders_data:/data
+    expose:
+      - "8002"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  payments:
+    build:
+      context: ./backend
+    command: uvicorn services.payments.main:app --host 0.0.0.0 --port 8003
+    environment:
+      DATABASE_PATH: /data/payments.db
+    volumes:
+      - payments_data:/data
+    expose:
+      - "8003"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  notifications:
+    build:
+      context: ./backend
+    command: uvicorn services.notifications.main:app --host 0.0.0.0 --port 8004
+    environment:
+      DATABASE_PATH: /data/notifications.db
+    volumes:
+      - notifications_data:/data
+    expose:
+      - "8004"
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  api-gateway:
+    build:
+      context: ./backend
+    command: uvicorn api_gateway.main:app --host 0.0.0.0 --port 8000
+    environment:
+      CATALOGUE_URL: http://catalogue:8001
+      ORDERS_URL: http://orders:8002
+      PAYMENTS_URL: http://payments:8003
+      NOTIFICATIONS_URL: http://notifications:8004
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+    depends_on:
+      catalogue:
+        condition: service_healthy
+      orders:
+        condition: service_healthy
+      payments:
+        condition: service_healthy
+      notifications:
+        condition: service_healthy
+    ports:
+      - "8000:8000"
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend.Dockerfile
+    environment:
+      VITE_API_PROXY_TARGET: http://api-gateway:8000
+    depends_on:
+      - api-gateway
+    ports:
+      - "5173:5173"
+
+volumes:
+  catalogue_data:
+  orders_data:
+  payments_data:
+  notifications_data:
